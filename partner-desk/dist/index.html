@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner Desk — Matters I supervise</title>
+<meta name="claude:search" content="A read-only litigation portfolio dashboard prototype built on twelve fictional sample matters. Filter a matter register by firm matter number, senior attorney, associate, court and county, click county bars, and open a single matter file showing venue, handling team, source dates and recorded history. Light gray-green canvas, white panels, navy text and teal controls. Similar to a case management matter list or docket register.">
+<style>
+/* VOICE: calm, exact, read-only; matter numbers and counts lead, decoration stays quiet.
+   IDEA: a supervising partner's register sheet, indexed by county like a docket ledger.
+   PICTURE: the matter register table with a county bar index beside it.
+   COLOUR and TYPE: #F2F5F5 canvas, white panels, navy #142D42 ink, teal #0D6767 controls; Segoe UI stack.
+   LAYOUT: 32px margins, 16px gaps; cards, filters, then register two-thirds with chart one-third; stacks below 1000px. */
+:root{color-scheme:light;--bg:#F2F5F5;--panel:#fff;--ink:#142D42;--muted:#4E6273;--teal:#0D6767;--teal-dark:#0A4F4F;--tint:#E4F0EF;--line:#D6E0E1;--line2:#E7EDEE;--edge:#7A8F94;--track:#E6ECEC}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font-family:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[tabindex="-1"]:focus{outline:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.boot{padding:32px;color:var(--muted)}
+.wrap{max-width:1440px;margin:0 auto;padding:24px 32px 48px}
+
+.topnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.tabs{display:inline-flex;gap:3px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.tab{min-height:40px;padding:0 14px;border:0;border-radius:7px;background:none;font-size:15px;font-weight:600;cursor:pointer}
+.tab:hover:not([aria-current]){background:var(--tint)}
+.tab[aria-current=page]{background:var(--teal);color:#fff}
+.ro{margin:0;font-size:13px;color:var(--muted)}
+
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin-top:20px}
+.eyebrow{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+h1{margin:0;font-size:clamp(26px,3vw,34px);line-height:1.1;font-weight:650}
+.badge{display:inline-flex;align-items:center;gap:8px;margin:0;padding:5px 12px;border:1px solid var(--teal);border-radius:999px;background:var(--tint);color:var(--teal-dark);font-size:13px;font-weight:700;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--teal)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px rgba(20,45,66,.05)}
+.ph{margin:0;font-size:17px;line-height:1.3;font-weight:650}
+
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0 16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px 16px}
+.sl{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.sv{margin:2px 0 0;font-size:clamp(32px,4vw,46px);line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums}
+.sn{margin:2px 0 0;font-size:13px;color:var(--muted)}
+
+.filters{padding:14px 16px 12px}
+.fgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-top:10px}
+.field label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
+.sel{position:relative}
+.sel select{appearance:none;-webkit-appearance:none;width:100%;height:44px;padding:0 36px 0 12px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);font-size:16px;cursor:pointer}
+.sel::after{content:"";position:absolute;right:15px;top:50%;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.field.set select,.field.set .cb-in{border-color:var(--teal);border-width:2px;background:var(--tint)}
+.cb{position:relative}
+.cb-in{display:flex;align-items:center;height:44px;padding-right:4px;border:1px solid var(--edge);border-radius:8px;background:var(--panel)}
+.cb-in:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.cb-in input{flex:1;height:100%;padding:0 10px 0 12px;border:0;background:transparent;font-size:16px;font-variant-numeric:tabular-nums}
+.cb-in input:focus-visible{outline:none}
+.cb-in input::placeholder{color:var(--muted)}
+.ib{display:grid;place-items:center;flex:none;width:34px;height:34px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer}
+.ib:hover{background:var(--tint);color:var(--ink)}
+.lb{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;max-height:288px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--edge);border-radius:8px;box-shadow:0 8px 24px rgba(20,45,66,.16)}
+.lb li{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 10px;border-radius:6px;cursor:pointer}
+.lb li.act{background:var(--tint);box-shadow:inset 0 0 0 2px var(--teal)}
+.lb .on{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb .oc{flex:1;font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb svg{color:var(--teal)}
+.lb-none{padding:10px 12px;font-size:14px;color:var(--muted)}
+
+.activebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
+.activelist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.al{font-weight:700}
+.chip{display:inline-flex;gap:4px;padding:3px 10px;border:1px solid var(--teal);border-radius:6px;background:var(--tint)}
+.none{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--teal);border-radius:8px;background:var(--teal);color:#fff;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--teal-dark)}
+.btn.ghost{background:var(--panel);color:var(--teal)}
+.btn.ghost:hover{background:var(--tint)}
+
+.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.reg-panel{overflow:hidden}
+.tscroll{overflow-x:auto}
+.phead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.count{margin:0;font-size:14px;color:var(--muted)}
+.count b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.reg{width:100%;border-collapse:collapse;font-size:15px}
+.reg thead th{padding:9px 12px;background:#F6F9F9;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--muted);text-align:left;vertical-align:bottom}
+.reg tbody th,.reg td{padding:7px 12px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle;font-weight:400}
+.reg tbody tr:last-child>*{border-bottom:0}
+.reg tbody tr:hover{background:#F8FBFB}
+.mlink{display:inline-flex;align-items:center;gap:4px;min-height:34px;margin:-4px -8px;padding:4px 8px;border:0;border-radius:6px;background:none;color:var(--teal);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;white-space:nowrap;cursor:pointer}
+.mlink:hover{background:var(--tint);text-decoration-thickness:2px}
+.mlink .go{display:inline-flex;align-items:center;gap:6px}
+.mlink .cta{display:none}
+.blank{color:var(--muted);font-style:italic}
+.empty{padding:44px 16px;text-align:center}
+.empty-t{margin:0 0 14px;font-size:18px;font-weight:650}
+
+.side{display:grid;gap:16px}
+.chart,.note{padding:16px}
+.hint{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.bars{display:grid;gap:4px;margin:12px 0 0;padding:0;list-style:none}
+.bar{display:grid;grid-template-columns:minmax(0,7.4em) minmax(0,1fr) 2.2em;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;font-size:15px;text-align:left;cursor:pointer}
+.bar:hover{background:#F1F6F6}
+.bl{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.track{display:block;height:20px;background:var(--track);border-radius:0 4px 4px 0;overflow:hidden}
+.fill{display:block;height:100%;background:var(--teal);border-radius:0 4px 4px 0;transition:width .25s ease}
+.bn{font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.bar.on{background:var(--tint);box-shadow:inset 0 0 0 2px var(--teal)}
+.bar.on .bl{font-weight:700}
+.bar.on svg{color:var(--teal)}
+.bar.dim .fill{background:#8DB7B7}
+.selnote{margin:10px 0 0;font-size:14px}
+.note p{margin:8px 0 0;font-size:15px}
+
+.dbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-top:20px;padding:14px 16px}
+.dback{display:grid;justify-items:start;gap:8px}
+.kept{margin:0;font-size:14px;color:var(--muted)}
+.dsel{width:min(100%,380px)}
+.mhead{margin-top:16px;padding:18px 22px}
+.mno{margin:0;font-size:15px;font-weight:700;color:var(--teal-dark);font-variant-numeric:tabular-nums}
+.mcap{margin:4px 0 0;font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:650;text-wrap:balance}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"venue team dates" "venue docket dates" "hist hist hist";gap:16px;margin-top:16px}
+.g-venue{grid-area:venue}.g-team{grid-area:team}.g-dates{grid-area:dates}.g-hist{grid-area:hist}.g-docket{grid-area:docket}
+.group{padding:14px 16px}
+.gh{margin:0;font-size:16px;font-weight:700}
+.gnote{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.kv{margin:8px 0 0}
+.kv>div{padding:8px 0;border-top:1px solid var(--line2)}
+.kv>div:first-child{border-top:0}
+.kv dt{font-size:13px;font-weight:600;color:var(--muted)}
+.kv dd{margin:2px 0 0;font-size:16px;overflow-wrap:anywhere}
+.kv .sub{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.narr{margin:10px 0 0;padding:12px 14px;background:#F6F9F9;border:1px solid var(--line2);border-radius:8px;font-size:16px;max-width:75ch}
+.dline{margin:10px 0 0;padding:10px 12px;border:1px dashed var(--edge);border-radius:8px;font-size:16px}
+.dk{font-weight:700}
+.pick{margin-top:16px;padding:44px 20px;text-align:center}
+.pick-t{margin:0;font-size:20px;font-weight:650}
+.pick-s{margin:6px 0 0;font-size:15px;color:var(--muted)}
+
+@media (min-width:1400px){.reg td:not(.cap),.reg thead th{white-space:nowrap}}
+@media (max-width:1180px){.fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"venue dates" "team docket" "hist hist"}
+}
+@media (max-width:820px){
+  .reg thead{display:none}
+  .reg,.reg tbody,.reg tr,.reg tbody th,.reg td{display:block;width:auto}
+  .reg tbody{display:grid;gap:10px;padding:12px}
+  .reg tbody tr{padding:10px 12px 8px;border:1px solid var(--line);border-radius:10px}
+  .reg tbody tr:hover{background:none}
+  .reg tbody th,.reg td{padding:0;border:0}
+  .reg tbody tr:last-child>*{border:0}
+  .reg .no{margin-bottom:8px}
+  .reg td.cap{margin-bottom:4px;font-size:16px;font-weight:600}
+  .reg td:not(.cap){display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--line2)}
+  .reg td:not(.cap)::before{content:attr(data-l);font-size:13px;font-weight:600;color:var(--muted)}
+  .mlink{display:flex;justify-content:space-between;width:100%;min-height:46px;margin:0;padding:8px 12px;border:1px solid var(--teal);border-radius:8px;background:var(--tint);font-size:17px}
+  .mlink .cta{display:inline;font-size:14px;font-weight:600;text-decoration:none}
+}
+@media (max-width:640px){.mgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"venue" "team" "dates" "hist" "docket"}}
+@media (max-width:600px){
+  .wrap{padding:16px 14px 40px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:12px 14px}
+  .fgrid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .activebar .btn{width:100%}
+  .dback,.dback .btn{width:100%}
+  .dsel{width:100%}
+  .tabs{width:100%}.tab{flex:1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (forced-colors:active){.fill{background:CanvasText}.bar.on,.lb li.act{outline:2px solid Highlight}}
+</style>
+</head>
+<body>
+<div id="root"><p class="boot">Loading Partner Desk…</p></div>
+<script src="vendor/react-18.3.1.production.min.js"></script>
+<script src="vendor/react-dom-18.3.1.production.min.js"></script>
+<script>
+(function() {
+  const root = document.getElementById("root");
+  if (!window.React || !window.ReactDOM) {
+    root.textContent = "Partner Desk could not start because its bundled React files did not load.";
+    return;
+  }
+  const { useState, useMemo, useRef, useEffect, useLayoutEffect } = React;
+  const RAW = `firmNo|sourceId|caption|court|county|senior|associate|indexNo|commenced|rji|noteOfIssue|lossDate|history
+0001-DEMO|S-01|Alder Works / loading bay|Supreme Court|Westchester|Counsel A|Associate Elm|IDX-DEMO-01|2026-02-04|2026-04-15||2025-11-18|The sample file records a loading-bay inspection and an exchange of photographs.
+0002-DEMO|S-02|Birch Arcade / storefront|City Court|Westchester|Counsel B|Associate Fern|IDX-DEMO-02|2026-03-09||||The simulated file contains the storefront lease and an initial correspondence log.
+0003-DEMO||Cedar Quay / easement|Supreme Court|Rockland|Counsel A||IDX-DEMO-03|2026-04-11|2026-06-05|||The fictional record includes two survey plans. The associate field was left blank.
+0004-DEMO|S-04|Delta Loom / sample shipment|U.S. District Court|Orange|Counsel C|Associate Gale|IDX-DEMO-04|2025-10-14|||2025-06-02|A fictional shipment receipt and a sample inspection report appear in the file.
+0005-DEMO|S-05|Elm Hall / entryway|Supreme Court|Westchester||Associate Elm|IDX-DEMO-05|2026-05-07|||2026-01-19|A mock incident diagram was added to the file. No senior attorney is listed.
+0006-DEMO|S-06|Finch Yard / access lane|Supreme Court|Putnam|Counsel B|Associate Fern|IDX-DEMO-06|2025-07-23|2025-10-20|2026-07-14||A survey and two recorded procedural dates are present in this training scenario.
+0007-DEMO|S-06|Grove Lane / service agreement|Supreme Court|Rockland|Counsel A|Associate Gale|IDX-DEMO-07|2026-01-16|2026-03-12|||The mock service file contains a signed agreement. Its source ID intentionally repeats another file’s.
+0008-DEMO|S-08|Harbor Glass / delivery|City Court|Orange|Counsel C||IDX-DEMO-08|2026-06-26|||2026-02-27|The sample record describes a delivery discrepancy; it does not name an associate.
+0009-DEMO|S-09|Indigo Mill / retaining wall|Supreme Court|Putnam|Counsel A|Associate Elm|IDX-DEMO-09|2025-12-03|2026-03-25||2025-08-12|A fictional engineering note describes the wall. It records no verified deadline.
+0010-DEMO|S-10|Juniper Bay / workshop|U.S. District Court|Westchester||Associate Fern|IDX-DEMO-10|2026-07-15||||The sample workshop file has a venue entry but no senior-attorney entry.
+0011-DEMO||Kite Row / walkway|Supreme Court|Orange|Counsel B|Associate Gale|IDX-DEMO-11|2026-03-18|2026-07-09||2025-12-01|The training file records commencement and an RJI date; the source ID is blank.
+0012-DEMO|S-12|Larch Field / gate repair|Supreme Court|Rockland|Counsel C||IDX-DEMO-12|2025-11-04|2026-02-09|2026-09-10|2025-07-17|In the fictional history, a repair invoice and site sketch were received.`;
+  function parseRegister(raw) {
+    const lines = raw.trim().split("\n");
+    const head = lines[0].split("|");
+    return lines.slice(1).map((line) => {
+      const cells = line.split("|");
+      const rec = {};
+      head.forEach((key, i) => {
+        rec[key] = String(cells[i] == null ? "" : cells[i]).trim();
+      });
+      return rec;
+    });
+  }
+  const byText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  const RECORDS = parseRegister(RAW).sort((a, b) => byText(a.firmNo, b.firmNo));
+  const TOTAL = RECORDS.length;
+  const BY_ID = new Map(RECORDS.map((r) => [r.firmNo, r]));
+  const NONE = "__not_listed__";
+  const EMPTY = { matter: "", senior: "", associate: "", court: "", county: "" };
+  const distinct = (key) => [...new Set(RECORDS.map((r) => r[key]).filter(Boolean))].sort(byText);
+  const OPTIONS = { senior: distinct("senior"), associate: distinct("associate"), court: distinct("court"), county: distinct("county") };
+  const countyTotal = (c) => RECORDS.filter((r) => r.county === c).length;
+  const COUNTY_ORDER = OPTIONS.county.slice().sort((a, b) => countyTotal(b) - countyTotal(a) || byText(a, b));
+  const BAR_MAX = Math.max(1, ...COUNTY_ORDER.map(countyTotal));
+  const SOURCE_USES = RECORDS.reduce((m, r) => {
+    if (r.sourceId) (m[r.sourceId] = m[r.sourceId] || []).push(r.firmNo);
+    return m;
+  }, {});
+  const FILTER_META = [
+    { key: "matter", label: "Firm matter number" },
+    { key: "senior", label: "Senior attorney", role: true },
+    { key: "associate", label: "Associate", role: true },
+    { key: "court", label: "Court" },
+    { key: "county", label: "County" }
+  ];
+  function matches(r, f, skip) {
+    for (const { key, role } of FILTER_META) {
+      if (key === skip || !f[key]) continue;
+      const field = key === "matter" ? r.firmNo : r[key];
+      if (role && f[key] === NONE) {
+        if (field) return false;
+      } else if (field !== f[key]) return false;
+    }
+    return true;
+  }
+  const shown = (v) => v === NONE ? "Not listed" : v;
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtDate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    if (!m) return s || "";
+    return `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`;
+  }
+  const Blank = ({ role }) => /* @__PURE__ */ React.createElement("span", { className: "blank" }, role ? "Not listed" : "Not supplied");
+  const val = (v, role) => v ? v : /* @__PURE__ */ React.createElement(Blank, { role });
+  const Icon = ({ d, size = 16 }) => /* @__PURE__ */ React.createElement("svg", { width: size, height: size, viewBox: "0 0 16 16", "aria-hidden": "true", focusable: "false" }, /* @__PURE__ */ React.createElement("path", { d, fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }));
+  const Chevron = () => /* @__PURE__ */ React.createElement(Icon, { d: "M6 3.5 10.5 8 6 12.5" });
+  const ChevronDown = () => /* @__PURE__ */ React.createElement(Icon, { d: "M3.5 6 8 10.5 12.5 6" });
+  const Check = () => /* @__PURE__ */ React.createElement(Icon, { d: "M3 8.5 6.5 12 13 4.5" });
+  const XIcon = () => /* @__PURE__ */ React.createElement(Icon, { d: "M4 4l8 8M12 4l-8 8" });
+  const BackIcon = () => /* @__PURE__ */ React.createElement(Icon, { d: "M13 8H3.5M7.5 3.5 3 8l4.5 4.5" });
+  function PageHead({ eyebrow, title }) {
+    return /* @__PURE__ */ React.createElement("header", { className: "head" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "eyebrow" }, eyebrow), /* @__PURE__ */ React.createElement("h1", { id: "page-title", tabIndex: -1 }, title)), /* @__PURE__ */ React.createElement("p", { className: "badge" }, /* @__PURE__ */ React.createElement("span", { className: "dot", "aria-hidden": "true" }), "Prototype · Fictional data"));
+  }
+  function Stat({ label, value, note }) {
+    return /* @__PURE__ */ React.createElement("div", { className: "stat" }, /* @__PURE__ */ React.createElement("p", { className: "sl" }, label), /* @__PURE__ */ React.createElement("p", { className: "sv" }, value), /* @__PURE__ */ React.createElement("p", { className: "sn" }, note));
+  }
+  function FilterSelect({ id, label, value, options, notListed, onChange }) {
+    return /* @__PURE__ */ React.createElement("div", { className: "field" + (value ? " set" : "") }, /* @__PURE__ */ React.createElement("label", { htmlFor: id }, label), /* @__PURE__ */ React.createElement("div", { className: "sel" }, /* @__PURE__ */ React.createElement("select", { id, value, onChange: (e) => onChange(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All"), options.map((o) => /* @__PURE__ */ React.createElement("option", { key: o, value: o }, o)), notListed && /* @__PURE__ */ React.createElement("option", { value: NONE }, "Not listed"))));
+  }
+  function MatterCombo({ value, onChange }) {
+    const [text, setText] = useState(value);
+    const [open, setOpen] = useState(false);
+    const [active, setActive] = useState(-1);
+    const inputRef = useRef(null);
+    useEffect(() => {
+      setText(value);
+    }, [value]);
+    const q = text === value ? "" : text.trim().toLowerCase();
+    const opts = RECORDS.filter((r) => r.firmNo.toLowerCase().includes(q));
+    useEffect(() => {
+      if (open && active >= 0) {
+        const el = document.getElementById("mo-" + active);
+        if (el) el.scrollIntoView({ block: "nearest" });
+      }
+    }, [active, open]);
+    const choose = (r) => {
+      onChange(r.firmNo);
+      setText(r.firmNo);
+      setOpen(false);
+      setActive(-1);
+    };
+    const onInput = (e) => {
+      const t = e.target.value;
+      setText(t);
+      setOpen(true);
+      setActive(t.trim() ? 0 : -1);
+      if (!t.trim() && value) onChange("");
+    };
+    const onKey = (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!open) {
+          setOpen(true);
+          setActive(Math.max(0, opts.findIndex((r) => r.firmNo === value)));
+        } else setActive((a) => Math.min(a + 1, opts.length - 1));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (open) setActive((a) => Math.max(a - 1, 0));
+      } else if (e.key === "Enter") {
+        if (open && opts[active]) {
+          e.preventDefault();
+          choose(opts[active]);
+        }
+      } else if (e.key === "Escape") {
+        if (open) {
+          e.preventDefault();
+          setOpen(false);
+          setActive(-1);
+          setText(value);
+        }
+      }
+    };
+    const close = () => {
+      setOpen(false);
+      setActive(-1);
+      setText(value);
+    };
+    return /* @__PURE__ */ React.createElement("div", { className: "field cb" + (value ? " set" : "") }, /* @__PURE__ */ React.createElement("label", { htmlFor: "f-matter", id: "f-matter-l" }, "Firm matter number"), /* @__PURE__ */ React.createElement("div", { className: "cb-in" }, /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        id: "f-matter",
+        ref: inputRef,
+        type: "text",
+        role: "combobox",
+        autoComplete: "off",
+        spellCheck: false,
+        "aria-autocomplete": "list",
+        "aria-expanded": open,
+        "aria-controls": "matter-options",
+        "aria-activedescendant": open && opts[active] ? "mo-" + active : void 0,
+        placeholder: "All · type to search",
+        value: text,
+        onChange: onInput,
+        onKeyDown: onKey,
+        onBlur: close,
+        onClick: () => setOpen(true)
+      }
+    ), value && /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "ib",
+        "aria-label": "Clear firm matter number",
+        onClick: () => {
+          onChange("");
+          setText("");
+          if (inputRef.current) inputRef.current.focus();
+        }
+      },
+      /* @__PURE__ */ React.createElement(XIcon, null)
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "ib",
+        tabIndex: -1,
+        "aria-label": "Show matter numbers",
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: () => {
+          setOpen((o) => !o);
+          if (inputRef.current) inputRef.current.focus();
+        }
+      },
+      /* @__PURE__ */ React.createElement(ChevronDown, null)
+    )), open && (opts.length ? /* @__PURE__ */ React.createElement("ul", { id: "matter-options", role: "listbox", "aria-labelledby": "f-matter-l", className: "lb" }, opts.map((r, i) => /* @__PURE__ */ React.createElement(
+      "li",
+      {
+        key: r.firmNo,
+        id: "mo-" + i,
+        role: "option",
+        "aria-selected": i === active,
+        className: (i === active ? "act" : "") + (r.firmNo === value ? " cur" : ""),
+        onMouseDown: (e) => e.preventDefault(),
+        onClick: () => choose(r),
+        onMouseMove: () => {
+          if (active !== i) setActive(i);
+        }
+      },
+      /* @__PURE__ */ React.createElement("span", { className: "on" }, r.firmNo),
+      /* @__PURE__ */ React.createElement("span", { className: "oc" }, r.caption),
+      r.firmNo === value && /* @__PURE__ */ React.createElement(Check, null)
+    ))) : /* @__PURE__ */ React.createElement("p", { id: "matter-options", className: "lb lb-none", role: "status" }, "No matching matter numbers")));
+  }
+  function Register({ rows, onOpen, onClear }) {
+    return /* @__PURE__ */ React.createElement("section", { className: "panel reg-panel", "aria-labelledby": "reg-h" }, /* @__PURE__ */ React.createElement("div", { className: "phead" }, /* @__PURE__ */ React.createElement("h2", { id: "reg-h", className: "ph", tabIndex: -1 }, "Matter register"), /* @__PURE__ */ React.createElement("p", { className: "count", "aria-live": "polite", "aria-atomic": "true" }, /* @__PURE__ */ React.createElement("b", null, rows.length), " of ", TOTAL, " matters · sorted by firm matter number")), rows.length ? /* @__PURE__ */ React.createElement("div", { className: "tscroll" }, /* @__PURE__ */ React.createElement("table", { className: "reg" }, /* @__PURE__ */ React.createElement("caption", { className: "sr-only" }, "Matter register, sorted by firm matter number. Select a matter number to open its file."), /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, ["Firm matter number", "Caption", "Senior attorney", "Associate", "Court", "County"].map((c) => /* @__PURE__ */ React.createElement("th", { scope: "col", key: c }, c)))), /* @__PURE__ */ React.createElement("tbody", null, rows.map((r) => /* @__PURE__ */ React.createElement("tr", { key: r.firmNo }, /* @__PURE__ */ React.createElement("th", { scope: "row", className: "no" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "mlink", "data-open": r.firmNo, onClick: () => onOpen(r.firmNo) }, /* @__PURE__ */ React.createElement("span", { className: "sr-only" }, "Open matter "), /* @__PURE__ */ React.createElement("span", { className: "num" }, r.firmNo), /* @__PURE__ */ React.createElement("span", { className: "go", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("span", { className: "cta" }, "Open file"), /* @__PURE__ */ React.createElement(Chevron, null)))), /* @__PURE__ */ React.createElement("td", { className: "cap", "data-l": "Caption" }, val(r.caption)), /* @__PURE__ */ React.createElement("td", { "data-l": "Senior attorney" }, val(r.senior, true)), /* @__PURE__ */ React.createElement("td", { "data-l": "Associate" }, val(r.associate, true)), /* @__PURE__ */ React.createElement("td", { "data-l": "Court" }, val(r.court)), /* @__PURE__ */ React.createElement("td", { "data-l": "County" }, val(r.county))))))) : /* @__PURE__ */ React.createElement("div", { className: "empty" }, /* @__PURE__ */ React.createElement("p", { className: "empty-t" }, "No matters match these filters"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", onClick: onClear }, "Clear filters")));
+  }
+  function CountyChart({ rows, selected, onToggle }) {
+    const counts = {};
+    COUNTY_ORDER.forEach((c) => {
+      counts[c] = rows.filter((r) => r.county === c).length;
+    });
+    return /* @__PURE__ */ React.createElement("section", { className: "panel chart", "aria-labelledby": "c-h" }, /* @__PURE__ */ React.createElement("h2", { id: "c-h", className: "ph" }, "Matters by county"), /* @__PURE__ */ React.createElement("p", { className: "hint" }, "Counts apply every filter except County. Select a bar to filter; select it again to clear County."), /* @__PURE__ */ React.createElement("ul", { className: "bars" }, COUNTY_ORDER.map((c) => {
+      const n = counts[c];
+      const on = selected === c;
+      const word = n === 1 ? "matter" : "matters";
+      return /* @__PURE__ */ React.createElement("li", { key: c }, /* @__PURE__ */ React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "bar" + (on ? " on" : "") + (selected && !on ? " dim" : ""),
+          "aria-pressed": on,
+          "data-county": c,
+          onClick: () => onToggle(c),
+          title: `${c}: ${n} ${word}${on ? " (selected)" : ""}`
+        },
+        /* @__PURE__ */ React.createElement("span", { className: "bl" }, on && /* @__PURE__ */ React.createElement(Check, null), /* @__PURE__ */ React.createElement("span", null, c)),
+        /* @__PURE__ */ React.createElement("span", { className: "track", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("span", { className: "fill", style: { width: n / BAR_MAX * 100 + "%" } })),
+        /* @__PURE__ */ React.createElement("span", { className: "bn" }, n, /* @__PURE__ */ React.createElement("span", { className: "sr-only" }, " ", word))
+      ));
+    })), selected && /* @__PURE__ */ React.createElement("p", { className: "selnote" }, "Selected county: ", /* @__PURE__ */ React.createElement("b", null, selected)));
+  }
+  function Portfolio({ filters, setFilter, toggleCounty, clearAll, rows, onOpen }) {
+    const counties = new Set(rows.map((r) => r.county).filter(Boolean)).size;
+    const seniorBlank = rows.filter((r) => !r.senior).length;
+    const assocBlank = rows.filter((r) => !r.associate).length;
+    const chartRows = useMemo(() => RECORDS.filter((r) => matches(r, filters, "county")), [filters]);
+    const active = FILTER_META.filter((m) => filters[m.key]);
+    const clearFromEmpty = () => {
+      clearAll();
+      requestAnimationFrame(() => {
+        const h = document.getElementById("reg-h");
+        if (h) h.focus();
+      });
+    };
+    return /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement(PageHead, { eyebrow: "PARTNER DESK / 01 PORTFOLIO", title: "Matters I supervise" }), /* @__PURE__ */ React.createElement("section", { className: "cards", "aria-label": "Summary of matters in view" }, /* @__PURE__ */ React.createElement(Stat, { label: "Matters in view", value: rows.length, note: `of ${TOTAL} in the register` }), /* @__PURE__ */ React.createElement(Stat, { label: "Counties in view", value: counties, note: "distinct, non-blank" }), /* @__PURE__ */ React.createElement(Stat, { label: "Senior not listed", value: seniorBlank, note: "senior attorney blank" }), /* @__PURE__ */ React.createElement(Stat, { label: "Associate not listed", value: assocBlank, note: "associate blank" })), /* @__PURE__ */ React.createElement("section", { className: "panel filters", "aria-labelledby": "f-h" }, /* @__PURE__ */ React.createElement("h2", { id: "f-h", className: "ph" }, "Filters"), /* @__PURE__ */ React.createElement("div", { className: "fgrid" }, /* @__PURE__ */ React.createElement(MatterCombo, { value: filters.matter, onChange: (v) => setFilter("matter", v) }), /* @__PURE__ */ React.createElement(FilterSelect, { id: "f-senior", label: "Senior attorney", value: filters.senior, options: OPTIONS.senior, notListed: true, onChange: (v) => setFilter("senior", v) }), /* @__PURE__ */ React.createElement(FilterSelect, { id: "f-associate", label: "Associate", value: filters.associate, options: OPTIONS.associate, notListed: true, onChange: (v) => setFilter("associate", v) }), /* @__PURE__ */ React.createElement(FilterSelect, { id: "f-court", label: "Court", value: filters.court, options: OPTIONS.court, onChange: (v) => setFilter("court", v) }), /* @__PURE__ */ React.createElement(FilterSelect, { id: "f-county", label: "County", value: filters.county, options: OPTIONS.county, onChange: (v) => setFilter("county", v) })), /* @__PURE__ */ React.createElement("div", { className: "activebar" }, /* @__PURE__ */ React.createElement("div", { className: "activelist", id: "active-filters" }, /* @__PURE__ */ React.createElement("span", { className: "al" }, "Active filters:"), active.length ? active.map((m) => /* @__PURE__ */ React.createElement("span", { key: m.key, className: "chip" }, m.label, ": ", /* @__PURE__ */ React.createElement("b", null, shown(filters[m.key])))) : /* @__PURE__ */ React.createElement("span", { className: "none" }, "None. All ", TOTAL, " matters shown.")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost", onClick: clearAll }, "Clear filters"))), /* @__PURE__ */ React.createElement("div", { className: "split" }, /* @__PURE__ */ React.createElement(Register, { rows, onOpen, onClear: clearFromEmpty }), /* @__PURE__ */ React.createElement("aside", { className: "side", "aria-label": "County chart and register notes" }, /* @__PURE__ */ React.createElement(CountyChart, { rows: chartRows, selected: filters.county, onToggle: toggleCounty }), /* @__PURE__ */ React.createElement("section", { className: "panel note", "aria-labelledby": "n-h" }, /* @__PURE__ */ React.createElement("h2", { id: "n-h", className: "ph" }, "What the register tells you"), /* @__PURE__ */ React.createElement("p", null, "Staffing blanks mean not listed, not unassigned. Next action and verified deadline are not supplied. The official docket controls.")))));
+  }
+  function Group({ area, title, note, items }) {
+    const id = "g-" + area;
+    return /* @__PURE__ */ React.createElement("section", { className: "panel group g-" + area, "aria-labelledby": id }, /* @__PURE__ */ React.createElement("h3", { id, className: "gh" }, title), note && /* @__PURE__ */ React.createElement("p", { className: "gnote" }, note), /* @__PURE__ */ React.createElement("dl", { className: "kv" }, items.map(([k, v, role, sub]) => /* @__PURE__ */ React.createElement("div", { key: k }, /* @__PURE__ */ React.createElement("dt", null, k), /* @__PURE__ */ React.createElement("dd", null, v ? v : /* @__PURE__ */ React.createElement(Blank, { role }), sub && /* @__PURE__ */ React.createElement("span", { className: "sub" }, sub))))));
+  }
+  function MatterFile({ rec }) {
+    const shared = rec.sourceId ? SOURCE_USES[rec.sourceId].filter((id) => id !== rec.firmNo) : [];
+    return /* @__PURE__ */ React.createElement("article", { className: "mfile", "aria-labelledby": "mf-cap" }, /* @__PURE__ */ React.createElement("div", { className: "panel mhead", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("p", { className: "mno" }, rec.firmNo), /* @__PURE__ */ React.createElement("h2", { id: "mf-cap", className: "mcap" }, rec.caption || "Caption not supplied")), /* @__PURE__ */ React.createElement("div", { className: "mgrid" }, /* @__PURE__ */ React.createElement(Group, { area: "venue", title: "File and venue", items: [
+      ["Firm matter number", rec.firmNo],
+      ["Source Matter ID", rec.sourceId, false, shared.length ? `Also recorded on ${shared.join(", ")}. A source ID is not a unique key.` : ""],
+      ["Index number", rec.indexNo],
+      ["Court", rec.court],
+      ["County", rec.county]
+    ] }), /* @__PURE__ */ React.createElement(Group, { area: "team", title: "Handling team", items: [
+      ["Senior attorney", rec.senior, true],
+      ["Associate", rec.associate, true]
+    ] }), /* @__PURE__ */ React.createElement(Group, { area: "dates", title: "Source dates / not deadlines", note: "Dates as recorded in the source. None of them is a deadline.", items: [
+      ["Commenced", fmtDate(rec.commenced)],
+      ["RJI (Request for Judicial Intervention)", fmtDate(rec.rji)],
+      ["Note of issue", fmtDate(rec.noteOfIssue)],
+      ["Loss date", fmtDate(rec.lossDate)]
+    ] }), /* @__PURE__ */ React.createElement("section", { className: "panel group g-hist", "aria-labelledby": "g-hist" }, /* @__PURE__ */ React.createElement("h3", { id: "g-hist", className: "gh" }, "Recorded history"), /* @__PURE__ */ React.createElement("p", { className: "gnote" }, "The narrative exactly as supplied in the register. Not a summary."), /* @__PURE__ */ React.createElement("blockquote", { className: "narr" }, val(rec.history))), /* @__PURE__ */ React.createElement("section", { className: "panel group g-docket", "aria-labelledby": "g-docket" }, /* @__PURE__ */ React.createElement("h3", { id: "g-docket", className: "gh" }, "Docket check"), /* @__PURE__ */ React.createElement("p", { className: "dline" }, /* @__PURE__ */ React.createElement("span", { className: "dk" }, "Next action:"), " ", /* @__PURE__ */ React.createElement("span", { className: "blank" }, "Not supplied")), /* @__PURE__ */ React.createElement("p", { className: "dline" }, /* @__PURE__ */ React.createElement("span", { className: "dk" }, "Next verified deadline:"), " ", /* @__PURE__ */ React.createElement("span", { className: "blank" }, "Not supplied")), /* @__PURE__ */ React.createElement("p", { className: "gnote" }, "The official docket controls."))));
+  }
+  function Detail({ selected, setSelected, rows, filters, onBack }) {
+    const rec = selected ? BY_ID.get(selected) : null;
+    const active = FILTER_META.filter((m) => filters[m.key]);
+    const kept = active.length ? "; " + active.map((m) => `${m.label}: ${shown(filters[m.key])}`).join("; ") : "; no filters";
+    return /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement(PageHead, { eyebrow: "PARTNER DESK / 02 MATTER FILE", title: "Matter detail" }), /* @__PURE__ */ React.createElement("section", { className: "panel dbar", "aria-label": "Matter file controls" }, /* @__PURE__ */ React.createElement("div", { className: "dback" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn ghost", id: "back-btn", onClick: onBack }, /* @__PURE__ */ React.createElement(BackIcon, null), "Back to matter register"), /* @__PURE__ */ React.createElement("p", { className: "kept", id: "kept" }, "Register view kept: ", rows.length, " of ", TOTAL, " matters", kept, ".")), /* @__PURE__ */ React.createElement("div", { className: "field dsel" }, /* @__PURE__ */ React.createElement("label", { htmlFor: "d-sel" }, "Matter number"), /* @__PURE__ */ React.createElement("div", { className: "sel" }, /* @__PURE__ */ React.createElement("select", { id: "d-sel", value: selected, onChange: (e) => setSelected(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Select one matter number"), RECORDS.map((r) => /* @__PURE__ */ React.createElement("option", { key: r.firmNo, value: r.firmNo }, r.firmNo, " · ", r.caption)))))), rec ? /* @__PURE__ */ React.createElement(MatterFile, { rec }) : /* @__PURE__ */ React.createElement("section", { className: "panel pick", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("p", { className: "pick-t" }, "Select one matter number."), /* @__PURE__ */ React.createElement("p", { className: "pick-s" }, "Use the selector above, or open a number from the matter register.")));
+  }
+  function App() {
+    const [page, setPage] = useState("register");
+    const [filters, setFilters] = useState(EMPTY);
+    const [selected, setSelected] = useState("");
+    const nav = useRef({ focus: null, scroll: 0, opened: "" });
+    const rows = useMemo(() => RECORDS.filter((r) => matches(r, filters)), [filters]);
+    const setFilter = (key, v) => setFilters((f) => ({ ...f, [key]: v }));
+    const toggleCounty = (c) => setFilters((f) => ({ ...f, county: f.county === c ? "" : c }));
+    const clearAll = () => setFilters(EMPTY);
+    const openMatter = (id) => {
+      nav.current = { focus: "detail", scroll: window.scrollY, opened: id };
+      setSelected(id);
+      setPage("detail");
+    };
+    const showDetail = () => {
+      nav.current = { focus: "detail", scroll: window.scrollY, opened: "" };
+      setPage("detail");
+    };
+    const showRegister = () => {
+      nav.current.focus = "register";
+      setPage("register");
+    };
+    useLayoutEffect(() => {
+      const n = nav.current;
+      if (!n.focus) return;
+      if (n.focus === "detail") {
+        window.scrollTo(0, 0);
+        const h = document.getElementById("page-title");
+        if (h) h.focus();
+      } else {
+        window.scrollTo(0, n.scroll);
+        const btn = n.opened ? document.querySelector('[data-open="' + n.opened + '"]') : null;
+        const target = btn || document.getElementById("page-title");
+        if (target) target.focus();
+      }
+      n.focus = null;
+    }, [page]);
+    return /* @__PURE__ */ React.createElement("div", { className: "wrap" }, /* @__PURE__ */ React.createElement("nav", { className: "topnav", "aria-label": "Partner Desk pages" }, /* @__PURE__ */ React.createElement("div", { className: "tabs" }, /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "tab",
+        "aria-current": page === "register" ? "page" : void 0,
+        onClick: () => {
+          if (page !== "register") showRegister();
+        }
+      },
+      "Matter register"
+    ), /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "tab",
+        "aria-current": page === "detail" ? "page" : void 0,
+        onClick: () => {
+          if (page !== "detail") showDetail();
+        }
+      },
+      "Matter detail"
+    )), /* @__PURE__ */ React.createElement("p", { className: "ro" }, "Read-only. Excel remains the editable register.")), page === "register" ? /* @__PURE__ */ React.createElement(Portfolio, { filters, setFilter, toggleCounty, clearAll, rows, onOpen: openMatter }) : /* @__PURE__ */ React.createElement(Detail, { selected, setSelected, rows, filters, onBack: showRegister }));
+  }
+  ReactDOM.createRoot(root).render(/* @__PURE__ */ React.createElement(App, null));
+})();
+</script>
+</body>
+</html>
